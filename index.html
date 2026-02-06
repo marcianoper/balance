@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Balance General — Chilería</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <style>
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; background:#f3f4f6; padding:14px; }
+    .wrap { max-width:1100px; margin:auto; }
+    .card { background:#fff; border-radius:16px; padding:16px; box-shadow:0 10px 28px rgba(0,0,0,.08); border:1px solid #e5e7eb; }
+    .grid { display:grid; gap:12px; }
+    .grid2 { grid-template-columns: 1fr 1fr; }
+    .grid3 { grid-template-columns: 1fr 1fr 1fr; }
+    @media (max-width:900px){ .grid2,.grid3{ grid-template-columns:1fr; } }
+
+    h1 { margin:0; font-size:20px; }
+    .sub { color:#6b7280; font-size:12px; margin-top:6px; }
+    .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px; font-weight:900; font-size:12px; }
+    .pill.green { background:#dcfce7; color:#166534; }
+    .pill.red { background:#fee2e2; color:#991b1b; }
+    .pill.gray { background:#f3f4f6; color:#111827; }
+
+    label { font-weight:900; font-size:13px; color:#111827; display:block; }
+    input, select, textarea {
+      width:100%; margin-top:6px; padding:12px; border:1px solid #d1d5db; border-radius:12px;
+      font-size:16px; outline:none;
+    }
+    textarea{ min-height:42px; resize:vertical; }
+
+    button{
+      padding:12px 14px; border:none; border-radius:14px; font-weight:900; cursor:pointer;
+      width:100%;
+    }
+    .btnPrimary{ background:#111827; color:#fff; }
+    .btnGreen{ background:#16a34a; color:#fff; }
+    .btnRed{ background:#b91c1c; color:#fff; }
+    .btnGray{ background:#374151; color:#fff; }
+    .btnGhost{ background:#f3f4f6; color:#111827; border:1px solid #e5e7eb; }
+
+    table{ width:100%; border-collapse:collapse; margin-top:10px; }
+    th,td{ border:1px solid #e5e7eb; padding:10px; text-align:center; font-size:13px; }
+    th{ background:#111827; color:#fff; font-size:12px; letter-spacing:.2px; }
+
+    .rowActions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+    .rowActions button{ width:auto; padding:10px 12px; border-radius:12px; margin:0; }
+
+    .kpi { display:flex; gap:10px; flex-wrap:wrap; align-items:stretch; }
+    .kpi .box{
+      flex:1; min-width:180px;
+      border:1px solid #e5e7eb; border-radius:16px; padding:12px; background:#fff;
+    }
+    .kpi .t{ font-weight:900; font-size:12px; color:#6b7280; }
+    .kpi .v{ font-weight:1000; font-size:22px; margin-top:6px; }
+    .kpi .s{ font-weight:900; font-size:12px; margin-top:6px; color:#6b7280; }
+
+    .money{ font-variant-numeric: tabular-nums; }
+    .sectionTitle{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; }
+    .sectionTitle h2{ margin:0; font-size:16px; }
+    .miniHint{ font-size:12px; color:#6b7280; }
+  </style>
+</head>
+
+<body>
+<div class="wrap">
+
+  <div class="card">
+    <div class="sectionTitle">
+      <div>
+        <h1>Balance General — Chilería</h1>
+        <div class="sub">Ingresos vs Egresos + control de compras y pagos (local, sin Supabase).</div>
+      </div>
+      <div class="rowActions">
+        <button class="btnGhost" id="btnExportPDF">📄 PDF</button>
+        <button class="btnRed" id="btnResetAll">🧨 Reset todo</button>
+      </div>
+    </div>
+
+    <div class="grid grid3">
+      <div>
+        <label>Fecha inicio</label>
+        <input type="date" id="fIni">
+      </div>
+      <div>
+        <label>Fecha fin</label>
+        <input type="date" id="fFin">
+      </div>
+      <div>
+        <label>Vista</label>
+        <select id="vista">
+          <option value="todo">Todo</option>
+          <option value="ingresos">Solo ingresos</option>
+          <option value="egresos">Solo egresos</option>
+          <option value="compras">Compras & Pagos</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;" class="kpi">
+      <div class="box">
+        <div class="t">Ingresos</div>
+        <div class="v money" id="kpiIngresos">$0.00</div>
+        <div class="s">Suma de entradas (ventas, otros)</div>
+      </div>
+      <div class="box">
+        <div class="t">Egresos</div>
+        <div class="v money" id="kpiEgresos">$0.00</div>
+        <div class="s">Compras + gastos</div>
+      </div>
+      <div class="box">
+        <div class="t">Utilidad</div>
+        <div class="v money" id="kpiUtilidad">$0.00</div>
+        <div class="s" id="kpiUtilidadSub">Ingresos - egresos</div>
+      </div>
+      <div class="box">
+        <div class="t">Cuentas por pagar</div>
+        <div class="v money" id="kpiPendiente">$0.00</div>
+        <div class="s">Compras a crédito pendientes</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid2" style="margin-top:12px;">
+    <!-- INGRESOS -->
+    <div class="card" id="cardIngresos">
+      <div class="sectionTitle">
+        <h2>Ingresos</h2>
+        <div class="miniHint">Ej: ventas, otros ingresos</div>
+      </div>
+
+      <div class="grid grid2">
+        <div>
+          <label>Fecha</label>
+          <input type="date" id="inFecha">
+        </div>
+        <div>
+          <label>Tipo</label>
+          <select id="inTipo">
+            <option value="Venta">Venta</option>
+            <option value="Otro ingreso">Otro ingreso</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Concepto</label>
+      <input id="inConcepto" placeholder="Ej: Venta mostrador, Pedido, etc.">
+
+      <div class="grid grid2">
+        <div>
+          <label>Monto ($)</label>
+          <input type="number" id="inMonto" step="0.01" placeholder="0.00">
+        </div>
+        <div>
+          <label>Método</label>
+          <select id="inMetodo">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Transferencia">Transferencia</option>
+            <option value="Tarjeta">Tarjeta</option>
+            <option value="Otro">Otro</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Nota (opcional)</label>
+      <textarea id="inNota" placeholder="Detalles..."></textarea>
+
+      <button class="btnGreen" id="btnAddIngreso">+ Agregar ingreso</button>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Monto</th><th>Acción</th>
+          </tr>
+        </thead>
+        <tbody id="tblIngresos"></tbody>
+      </table>
+    </div>
+
+    <!-- EGRESOS / COMPRAS -->
+    <div class="card" id="cardEgresos">
+      <div class="sectionTitle">
+        <h2>Egresos (Gastos y Compras)</h2>
+        <div class="miniHint">Incluye compras a proveedor y pagos parciales</div>
+      </div>
+
+      <div class="grid grid2">
+        <div>
+          <label>Fecha</label>
+          <input type="date" id="egFecha">
+        </div>
+        <div>
+          <label>Tipo</label>
+          <select id="egTipo">
+            <option value="Gasto">Gasto</option>
+            <option value="Compra">Compra (proveedor)</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Proveedor / Concepto</label>
+      <input id="egProveedor" placeholder="Ej: Proveedor X / Luz / Gas / Renta">
+
+      <div class="grid grid2">
+        <div>
+          <label>Monto total ($)</label>
+          <input type="number" id="egMonto" step="0.01" placeholder="0.00">
+        </div>
+        <div>
+          <label>Forma</label>
+          <select id="egForma">
+            <option value="Pagado">Pagado</option>
+            <option value="Crédito">Crédito (pendiente)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid2">
+        <div>
+          <label>Pagado hoy ($) (si aplica)</label>
+          <input type="number" id="egPagadoHoy" step="0.01" placeholder="0.00">
+        </div>
+        <div>
+          <label>Referencia / Folio (opcional)</label>
+          <input id="egFolio" placeholder="Factura, transferencia, nota...">
+        </div>
+      </div>
+
+      <label>Nota (opcional)</label>
+      <textarea id="egNota" placeholder="Detalles..."></textarea>
+
+      <button class="btnRed" id="btnAddEgreso">+ Agregar egreso</button>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th><th>Tipo</th><th>Proveedor/Concepto</th><th>Total</th><th>Pagado</th><th>Pendiente</th><th>Acción</th>
+          </tr>
+        </thead>
+        <tbody id="tblEgresos"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- COMPRAS & PAGOS -->
+  <div class="card" style="margin-top:12px;" id="cardCompras">
+    <div class="sectionTitle">
+      <h2>Compras & Pagos (control de cuentas por pagar)</h2>
+      <div class="miniHint">Solo muestra compras (tipo Compra). Puedes registrar pagos parciales aquí.</div>
+    </div>
+
+    <div class="grid grid2">
+      <div>
+        <label>Filtrar por proveedor (opcional)</label>
+        <input id="fltProv" placeholder="Ej: Proveedor X">
+      </div>
+      <div>
+        <label>Mostrar</label>
+        <select id="fltEstado">
+          <option value="todas">Todas</option>
+          <option value="pendientes">Solo pendientes</option>
+          <option value="pagadas">Solo pagadas</option>
+        </select>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th><th>Proveedor</th><th>Total</th><th>Pagado</th><th>Pendiente</th><th>Estado</th><th>Pagar</th>
+        </tr>
+      </thead>
+      <tbody id="tblCompras"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- jsPDF -->
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+  const $ = s => document.querySelector(s);
+  const LS = "chileria_balance_v1";
+
+  function todayISO(){
+    const d = new Date();
+    const off = d.getTimezoneOffset();
+    const local = new Date(d.getTime() - off*60000);
+    return local.toISOString().slice(0,10);
+  }
+
+  function money(n){
+    return (Number(n||0)).toLocaleString('es-MX', { style:'currency', currency:'MXN' });
+  }
+  function num(v){ const n = Number(v); return Number.isFinite(n) ? n : 0; }
+
+  function uid(){
+    return (crypto?.randomUUID ? crypto.randomUUID() : String(Date.now())+"_"+Math.random().toString(16).slice(2));
+  }
+
+  // Estructura:
+  // { ingresos: [ {id,fecha,tipo,concepto,monto,metodo,nota} ],
+  //   egresos:  [ {id,fecha,tipo,proveedor,montoTotal,forma,pagado,folio,nota} ] }
+  function loadDB(){
+    try { return JSON.parse(localStorage.getItem(LS) || '{"ingresos":[],"egresos":[]}'); }
+    catch(e){ return { ingresos:[], egresos:[] }; }
+  }
+  function saveDB(db){
+    localStorage.setItem(LS, JSON.stringify(db));
+  }
+
+  function inRange(fecha, ini, fin){
+    if(!fecha) return false;
+    if(ini && fecha < ini) return false;
+    if(fin && fecha > fin) return false;
+    return true;
+  }
+
+  function getFilters(){
+    return {
+      ini: $("#fIni").value,
+      fin: $("#fFin").value,
+      vista: $("#vista").value
+    };
+  }
+
+  function filtered(db){
+    const { ini, fin } = getFilters();
+    const ingresos = db.ingresos.filter(x=>inRange(x.fecha, ini, fin));
+    const egresos  = db.egresos.filter(x=>inRange(x.fecha, ini, fin));
+    return { ingresos, egresos };
+  }
+
+  function calcKPIs(db){
+    const { ingresos, egresos } = filtered(db);
+
+    const sumIngresos = ingresos.reduce((a,x)=>a + num(x.monto), 0);
+
+    // egresos: para KPI total egresos usamos montoTotal (gasto/compra) completo
+    const sumEgresos = egresos.reduce((a,x)=>a + num(x.montoTotal), 0);
+
+    // cuentas por pagar: compras a crédito con pendiente > 0
+    const compras = egresos.filter(x=>x.tipo === "Compra");
+    const pendiente = compras.reduce((a,x)=>a + Math.max(0, num(x.montoTotal) - num(x.pagado)), 0);
+
+    const utilidad = sumIngresos - sumEgresos;
+
+    return { sumIngresos, sumEgresos, utilidad, pendiente };
+  }
+
+  function render(){
+    const db = loadDB();
+    const { ingresos, egresos } = filtered(db);
+    const { vista } = getFilters();
+
+    // KPIs
+    const k = calcKPIs(db);
+    $("#kpiIngresos").textContent = money(k.sumIngresos);
+    $("#kpiEgresos").textContent  = money(k.sumEgresos);
+    $("#kpiUtilidad").textContent = money(k.utilidad);
+    $("#kpiPendiente").textContent = money(k.pendiente);
+    $("#kpiUtilidadSub").textContent = (k.utilidad >= 0) ? "Utilidad (positivo)" : "Pérdida (negativo)";
+
+    // Mostrar/ocultar secciones
+    $("#cardIngresos").style.display = (vista === "egresos" || vista === "compras") ? "none" : "block";
+    $("#cardEgresos").style.display  = (vista === "ingresos") ? "none" : "block";
+    $("#cardCompras").style.display  = (vista === "compras") ? "block" : "block"; // siempre visible (útil)
+
+    // Ingresos table
+    $("#tblIngresos").innerHTML = ingresos
+      .slice().sort((a,b)=> (b.fecha||"").localeCompare(a.fecha||""))
+      .map(x=>`
+        <tr>
+          <td>${x.fecha}</td>
+          <td>${x.tipo}</td>
+          <td style="text-align:left">${x.concepto || ""}</td>
+          <td class="money">${money(x.monto)}</td>
+          <td>
+            <div class="rowActions">
+              <button class="btnGhost" onclick="delIngreso('${x.id}')">Eliminar</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+
+    // Egresos table
+    $("#tblEgresos").innerHTML = egresos
+      .slice().sort((a,b)=> (b.fecha||"").localeCompare(a.fecha||""))
+      .map(x=>{
+        const pag = num(x.pagado);
+        const tot = num(x.montoTotal);
+        const pend = Math.max(0, tot - pag);
+        return `
+          <tr>
+            <td>${x.fecha}</td>
+            <td>${x.tipo}</td>
+            <td style="text-align:left">${x.proveedor || ""}</td>
+            <td class="money">${money(tot)}</td>
+            <td class="money">${money(pag)}</td>
+            <td class="money">${money(pend)}</td>
+            <td>
+              <div class="rowActions">
+                ${x.tipo==="Compra" ? `<button class="btnGray" onclick="pagarCompraPrompt('${x.id}')">Pagar</button>` : ``}
+                <button class="btnGhost" onclick="delEgreso('${x.id}')">Eliminar</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+    // Compras & pagos table
+    renderCompras(db);
+  }
+
+  function renderCompras(db){
+    const { ini, fin } = getFilters();
+    const prov = ($("#fltProv").value || "").trim().toLowerCase();
+    const estado = $("#fltEstado").value;
+
+    const compras = db.egresos
+      .filter(x=>x.tipo==="Compra" && inRange(x.fecha, ini, fin))
+      .filter(x=> !prov || String(x.proveedor||"").toLowerCase().includes(prov))
+      .map(x=>{
+        const tot = num(x.montoTotal);
+        const pag = num(x.pagado);
+        const pend = Math.max(0, tot - pag);
+        const est = (pend <= 0.009) ? "Pagada" : "Pendiente";
+        return { ...x, tot, pag, pend, est };
+      })
+      .filter(x=>{
+        if(estado==="pendientes") return x.est==="Pendiente";
+        if(estado==="pagadas") return x.est==="Pagada";
+        return true;
+      })
+      .sort((a,b)=> (b.fecha||"").localeCompare(a.fecha||""));
+
+    $("#tblCompras").innerHTML = compras.map(x=>`
+      <tr>
+        <td>${x.fecha}</td>
+        <td style="text-align:left">${x.proveedor || ""}</td>
+        <td class="money">${money(x.tot)}</td>
+        <td class="money">${money(x.pag)}</td>
+        <td class="money">${money(x.pend)}</td>
+        <td>
+          <span class="pill ${x.est==="Pagada" ? "green" : "red"}">${x.est}</span>
+        </td>
+        <td>
+          <div class="rowActions">
+            <button class="btnGray" onclick="pagarCompraPrompt('${x.id}')">Registrar pago</button>
+          </div>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  // ====== Acciones ======
+  function addIngreso(){
+    const db = loadDB();
+    const fecha = $("#inFecha").value;
+    const tipo = $("#inTipo").value;
+    const concepto = ($("#inConcepto").value || "").trim();
+    const monto = num($("#inMonto").value);
+    const metodo = $("#inMetodo").value;
+    const nota = ($("#inNota").value || "").trim();
+
+    if(!fecha || !concepto || monto <= 0){
+      alert("En ingresos: fecha, concepto y monto (>0) son obligatorios.");
+      return;
+    }
+
+    db.ingresos.push({ id: uid(), fecha, tipo, concepto, monto: Number(monto.toFixed(2)), metodo, nota });
+    saveDB(db);
+
+    $("#inConcepto").value = "";
+    $("#inMonto").value = "";
+    $("#inNota").value = "";
+    render();
+  }
+
+  function addEgreso(){
+    const db = loadDB();
+    const fecha = $("#egFecha").value;
+    const tipo = $("#egTipo").value;
+    const proveedor = ($("#egProveedor").value || "").trim();
+    const montoTotal = num($("#egMonto").value);
+    const forma = $("#egForma").value;
+    const pagadoHoy = num($("#egPagadoHoy").value);
+    const folio = ($("#egFolio").value || "").trim();
+    const nota = ($("#egNota").value || "").trim();
+
+    if(!fecha || !proveedor || montoTotal <= 0){
+      alert("En egresos: fecha, proveedor/concepto y monto total (>0) son obligatorios.");
+      return;
+    }
+
+    let pagado = 0;
+
+    if(tipo === "Gasto"){
+      // Si es gasto, normalmente se paga (pero permitimos)
+      pagado = Math.min(montoTotal, Math.max(0, pagadoHoy || (forma==="Pagado" ? montoTotal : 0)));
+    } else {
+      // Compra: puede ser pagada o crédito, pagadoHoy aplica
+      if(forma === "Pagado") pagado = montoTotal;
+      else pagado = Math.min(montoTotal, Math.max(0, pagadoHoy));
+    }
+
+    db.egresos.push({
+      id: uid(),
+      fecha, tipo,
+      proveedor,
+      montoTotal: Number(montoTotal.toFixed(2)),
+      forma,
+      pagado: Number(pagado.toFixed(2)),
+      folio, nota
+    });
+
+    saveDB(db);
+
+    $("#egProveedor").value = "";
+    $("#egMonto").value = "";
+    $("#egPagadoHoy").value = "";
+    $("#egFolio").value = "";
+    $("#egNota").value = "";
+    render();
+  }
+
+  function delIngreso(id){
+    const db = loadDB();
+    if(!confirm("¿Eliminar este ingreso?")) return;
+    db.ingresos = db.ingresos.filter(x=>x.id!==id);
+    saveDB(db);
+    render();
+  }
+
+  function delEgreso(id){
+    const db = loadDB();
+    if(!confirm("¿Eliminar este egreso/compra?")) return;
+    db.egresos = db.egresos.filter(x=>x.id!==id);
+    saveDB(db);
+    render();
+  }
+
+  function pagarCompraPrompt(id){
+    const db = loadDB();
+    const idx = db.egresos.findIndex(x=>x.id===id);
+    if(idx < 0) return;
+
+    const x = db.egresos[idx];
+    if(x.tipo !== "Compra"){
+      alert("Solo aplica a compras.");
+      return;
+    }
+
+    const tot = num(x.montoTotal);
+    const pag = num(x.pagado);
+    const pend = Math.max(0, tot - pag);
+
+    if(pend <= 0.009){
+      alert("Esta compra ya está pagada.");
+      return;
+    }
+
+    const input = prompt(`Compra: ${x.proveedor}\nTotal: ${money(tot)}\nPagado: ${money(pag)}\nPendiente: ${money(pend)}\n\n¿Cuánto quieres registrar de pago?`);
+    if(input === null) return;
+    const pago = num(input);
+
+    if(pago <= 0){
+      alert("Pago inválido.");
+      return;
+    }
+
+    const nuevoPagado = Math.min(tot, pag + pago);
+    x.pagado = Number(nuevoPagado.toFixed(2));
+    // si ya pagó todo, su forma puede quedarse como Crédito, pero está saldada (estado se calcula)
+    db.egresos[idx] = x;
+    saveDB(db);
+    render();
+  }
+
+  function resetAll(){
+    if(!confirm("⚠️ Esto borra TODO el historial (ingresos y egresos). ¿Seguro?")) return;
+    localStorage.removeItem(LS);
+    render();
+  }
+
+  // ===== PDF =====
+  function exportPDF(){
+    const db = loadDB();
+    const { ini, fin } = getFilters();
+    const { ingresos, egresos } = filtered(db);
+    const k = calcKPIs(db);
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation:'p', unit:'mm', format:'a4' });
+
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(16);
+    doc.text("Balance General — Chilería", 14, 16);
+
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(11);
+    doc.text(`Periodo: ${ini || "—"}  a  ${fin || "—"}`, 14, 24);
+
+    doc.setFont('helvetica','bold');
+    doc.text(`Ingresos: ${money(k.sumIngresos)}`, 14, 32);
+    doc.text(`Egresos: ${money(k.sumEgresos)}`, 14, 39);
+    doc.text(`Utilidad: ${money(k.utilidad)}`, 14, 46);
+    doc.text(`Cuentas por pagar: ${money(k.pendiente)}`, 14, 53);
+
+    // Tabla ingresos
+    const ingBody = ingresos
+      .slice().sort((a,b)=> (a.fecha||"").localeCompare(b.fecha||""))
+      .map(x=>[x.fecha, x.tipo, x.concepto, money(x.monto), x.metodo]);
+
+    doc.autoTable({
+      startY: 60,
+      head: [["Fecha","Tipo","Concepto","Monto","Método"]],
+      body: ingBody.length ? ingBody : [["—","—","—","—","—"]],
+      styles: { fontSize: 9, cellPadding: 2.0 },
+      headStyles: { fillColor: [17,24,39] },
+      columnStyles: { 0:{cellWidth:22}, 1:{cellWidth:22}, 2:{cellWidth:70}, 3:{halign:'right',cellWidth:30}, 4:{cellWidth:28} }
+    });
+
+    // Tabla egresos
+    const y2 = (doc.lastAutoTable?.finalY || 120) + 10;
+    const egBody = egresos
+      .slice().sort((a,b)=> (a.fecha||"").localeCompare(b.fecha||""))
+      .map(x=>{
+        const tot = num(x.montoTotal), pag = num(x.pagado), pend = Math.max(0, tot - pag);
+        return [x.fecha, x.tipo, x.proveedor, money(tot), money(pag), money(pend)];
+      });
+
+    doc.autoTable({
+      startY: y2,
+      head: [["Fecha","Tipo","Proveedor/Concepto","Total","Pagado","Pendiente"]],
+      body: egBody.length ? egBody : [["—","—","—","—","—","—"]],
+      styles: { fontSize: 9, cellPadding: 2.0 },
+      headStyles: { fillColor: [185,28,28] },
+      columnStyles: { 0:{cellWidth:22}, 1:{cellWidth:20}, 2:{cellWidth:66}, 3:{halign:'right',cellWidth:26}, 4:{halign:'right',cellWidth:26}, 5:{halign:'right',cellWidth:26} }
+    });
+
+    doc.save(`Balance_Chileria_${(ini||"ini")}_a_${(fin||"fin")}.pdf`);
+  }
+
+  // ===== Init =====
+  const t = todayISO();
+  $("#fIni").value = t;
+  $("#fFin").value = t;
+
+  $("#inFecha").value = t;
+  $("#egFecha").value = t;
+
+  $("#btnAddIngreso").addEventListener("click", addIngreso);
+  $("#btnAddEgreso").addEventListener("click", addEgreso);
+
+  $("#fIni").addEventListener("change", render);
+  $("#fFin").addEventListener("change", render);
+  $("#vista").addEventListener("change", render);
+
+  $("#fltProv").addEventListener("input", ()=>renderCompras(loadDB()));
+  $("#fltEstado").addEventListener("change", ()=>renderCompras(loadDB()));
+
+  $("#btnResetAll").addEventListener("click", resetAll);
+  $("#btnExportPDF").addEventListener("click", exportPDF);
+
+  // exponer funciones de botones en tablas
+  window.delIngreso = delIngreso;
+  window.delEgreso = delEgreso;
+  window.pagarCompraPrompt = pagarCompraPrompt;
+
+  render();
+</script>
+</body>
+</html>
